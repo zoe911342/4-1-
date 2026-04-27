@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>四位數乘法練習</title>
+    <style>
+        /* 全局設定與固定比例滿版佈局 */
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #f0f0f0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-family: "Microsoft JhengHei", Arial, sans-serif;
+            overflow: hidden;
+        }
+        .app-container {
+            /* 鎖定 16:9 比例，確保任何載具佈局不跑位 */
+            aspect-ratio: 16 / 9;
+            width: 100%;
+            max-width: 177.77vh; 
+            max-height: 100vh;
+            background-color: #ffffff;
+            display: flex;
+            position: relative;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+        }
+
+        /* 初始開始畫面遮罩 */
+        .start-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(5px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100; /* 確保在最上層 */
+        }
+        .start-btn {
+            font-size: 6vmin;
+            font-weight: bold;
+            padding: 3vmin 6vmin;
+            background-color: #ff9800;
+            color: white;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            box-shadow: 0 8px #e65100;
+            transition: transform 0.1s, box-shadow 0.1s;
+            display: flex;
+            align-items: center;
+            gap: 2vmin;
+        }
+        .start-btn:active {
+            box-shadow: 0 0 #e65100;
+            transform: translateY(8px);
+        }
+
+        /* 1:2:1 三欄佈局 */
+        .left-panel { width: 25%; height: 100%; padding: 2%; position: relative; }
+        .center-panel { width: 50%; height: 100%; display: flex; flex-direction: column; align-items: center; padding-top: 5%; }
+        .right-panel { width: 25%; height: 100%; display: flex; flex-direction: column; padding: 2%; }
+
+        /* 左側：提示區 */
+        .hint-box {
+            background-color: #e6f2ff;
+            border: 1px solid #99c2ff;
+            border-radius: 8px;
+            width: 100%;
+            height: 80%;
+            padding: 10%;
+            font-size: 2.5vmin;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-around;
+            visibility: hidden; /* 初始隱藏 */
+            box-shadow: 2px 2px 5px rgba(0,0,0,0.1);
+        }
+        .hint-title { font-weight: bold; border-bottom: 2px solid #ccc; padding-bottom: 5px; margin-bottom: 10px; }
+
+        /* 中間：計算區 (已將字體與格子放大一倍) */
+        .prompt-bar {
+            background-color: #fffbf0;
+            border: 1px dashed #ffd966;
+            border-radius: 10px;
+            width: 80%;
+            text-align: center;
+            padding: 1.5vmin;
+            font-size: 3vmin; 
+            color: #b37700;
+            margin-bottom: 5%;
+            min-height: 6vmin;
+        }
+        
+        .math-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 8vmin); 
+            grid-template-rows: repeat(5, 9vmin);    
+            gap: 1.2vmin;
+            font-size: 8vmin; 
+            text-align: center;
+            align-items: center;
+        }
+        
+        /* 格子通用樣式 */
+        .cell {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* 進位框 (黃色) */
+        .carry-box {
+            border: 2px solid #8fbc8f; 
+            background-color: #fcffeb;
+            color: red;
+            font-size: 5.5vmin; 
+            visibility: hidden;
+        }
+        /* 乘積框 (綠色) */
+        .product-box {
+            border: 2px solid #8fbc8f; 
+            background-color: #e8f5e9;
+            visibility: hidden;
+        }
+        
+        /* 狀態樣式 */
+        .active-box {
+            border: 4px solid #ff9800 !important; 
+            box-shadow: 0 0 12px #ff9800;
+            background-color: #fff !important;
+            visibility: visible !important;
+        }
+        .error-box {
+            background-color: #ffcccc !important;
+            border-color: red !important;
+            animation: shake 0.4s;
+        }
+
+        .line {
+            grid-column: 1 / 6;
+            height: 5px; 
+            background-color: #2c7da0;
+            margin-top: 1vmin;
+        }
+
+        .multiplier-color { color: #2e7d32; font-weight: bold; }
+        
+        /* 右側：按鍵與數據區 */
+        .score-area {
+            height: 16.66%; /* 1/6 */
+            display: flex;
+            justify-content: flex-end;
+            align-items: flex-start;
+            font-size: 4.5vmin;
+            color: #388e3c;
+        }
+        .score-area span { font-weight: bold; margin-left: 1vmin; font-size: 5.5vmin; }
+
+        .keypad-container {
+            height: 66.66%; /* 2/3 */
+            background-color: #37474f;
+            border-radius: 15px;
+            padding: 5%;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .keypad {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 2vmin;
+            flex-grow: 1;
+        }
+        .btn {
+            background-color: #ffffff;
+            border: none;
+            border-radius: 8px;
+            font-size: 4vmin;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px #90a4ae;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .btn:active {
+            box-shadow: 0 0 #90a4ae;
+            transform: translateY(4px);
+        }
+        .btn-0 { background-color: #ffca28; grid-column: 1 / 2; } /* 0獨立樣式 */
+
+        /* 音量控制區 */
+        .volume-control {
+            margin-top: 2vmin;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 1.5vmin;
+        }
+        .volume-control input { width: 60%; margin-left: 1vmin; cursor: pointer; }
+
+        .stats-area {
+            height: 16.66%; /* 1/6 */
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            align-items: flex-end;
+            color: #b0b0b0; /* 淺灰色，不干擾 */
+            font-size: 1.5vmin;
+            text-align: right;
+            padding-bottom: 2vmin;
+        }
+
+        /* 動畫 */
+        @keyframes shake {
+            0% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            50% { transform: translateX(5px); }
+            75% { transform: translateX(-5px); }
+            100% { transform: translateX(0); }
+        }
+        .celebrate {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            background: radial-gradient(circle, rgba(255,215,0,0.3) 0%, rgba(255,255,255,0) 70%);
+            opacity: 0;
+            z-index: 10;
+        }
+        @keyframes flashSuccess {
+            0% { opacity: 0; }
+            50% { opacity: 1; }
+            100% { opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <div class="start-screen" id="start-screen">
+        <button class="start-btn" id="start-btn">▶ 點擊開始練習</button>
+    </div>
+
+    <div class="celebrate" id="celebrate-overlay"></div>
+
+    <div class="left-panel">
+        <div class="hint-box" id="hint-panel">
+            <div class="hint-title">• 提示區</div>
+            <div id="hint-content"></div>
+        </div>
+    </div>
+
+    <div class="center-panel">
+        <div class="prompt-bar" id="prompt-bar">💡 等待開始...</div>
+        
+        <div class="math-grid" id="math-grid">
+            <div class="cell"></div>
+            <div class="cell carry-box" id="c3"></div>
+            <div class="cell carry-box" id="c2"></div>
+            <div class="cell carry-box" id="c1"></div>
+            <div class="cell"></div>
+
+            <div class="cell"></div>
+            <div class="cell" id="m3"></div>
+            <div class="cell" id="m2"></div>
+            <div class="cell" id="m1"></div>
+            <div class="cell" id="m0"></div>
+
+            <div class="cell"></div>
+            <div class="cell">X</div>
+            <div class="cell"></div>
+            <div class="cell"></div>
+            <div class="cell multiplier-color" id="multiplier"></div>
+
+            <div class="line"></div>
+
+            <div class="cell product-box" id="p4"></div>
+            <div class="cell product-box" id="p3"></div>
+            <div class="cell product-box" id="p2"></div>
+            <div class="cell product-box" id="p1"></div>
+            <div class="cell product-box" id="p0"></div>
+        </div>
+    </div>
+
+    <div class="right-panel">
+        <div class="score-area">
+            得分:<span id="score-display">0</span>
+        </div>
+
+        <div class="keypad-container">
+            <div class="keypad">
+                <button class="btn" onclick="handleInput(1)">1</button>
+                <button class="btn" onclick="handleInput(2)">2</button>
+                <button class="btn" onclick="handleInput(3)">3</button>
+                <button class="btn" onclick="handleInput(4)">4</button>
+                <button class="btn" onclick="handleInput(5)">5</button>
+                <button class="btn" onclick="handleInput(6)">6</button>
+                <button class="btn" onclick="handleInput(7)">7</button>
+                <button class="btn" onclick="handleInput(8)">8</button>
+                <button class="btn" onclick="handleInput(9)">9</button>
+                <button class="btn btn-0" onclick="handleInput(0)">0</button>
+            </div>
+            <div class="volume-control">
+                🔊 <input type="range" id="vol-slider" min="0" max="1" step="0.1" value="0.5">
+            </div>
+        </div>
+
+        <div class="stats-area">
+            <div>按壓次數正確率: <span id="stat-click">0%</span></div>
+            <div>獨立答題正確率: <span id="stat-question">0%</span></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    /* ================= 狀態變數 ================= */
+    let currentSteps = [];     // 儲存當前題目的所有拆解步驟
+    let currentStepIdx = 0;    // 學生目前進行到第幾步
+    let mistakeCount = 0;      // 當前步驟的錯誤次數
+    let isIndependent = true;  // 此題是否完全獨立無錯完成
+    let score = 0;
+    
+    // 後台統計資料
+    let stats = {
+        totalClicks: 0,
+        correctClicks: 0,
+        totalQuestions: 0,
+        independentQuestions: 0
+    };
+
+    // Web Audio API 上下文 (用於產生提示音)
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    
+    /* ================= 核心邏輯 ================= */
+
+    // 1. 產生新題目
+    function generateProblem() {
+        // 隨機產生 4 位數 * 1 位數 (確保有各種進位情況)
+        const num1 = Math.floor(Math.random() * 9000) + 1000; // 1000~9999
+        let num2 = Math.floor(Math.random() * 8) + 2;       // 2~9 (避開1和0，增加練習意義)
+        
+        // 渲染靜態數字
+        const strNum1 = num1.toString();
+        document.getElementById('m3').innerText = strNum1[0];
+        document.getElementById('m2').innerText = strNum1[1];
+        document.getElementById('m1').innerText = strNum1[2];
+        document.getElementById('m0').innerText = strNum1[3];
+        document.getElementById('multiplier').innerText = num2;
+
+        // 清空並隱藏所有輸入框
+        ['c1','c2','c3', 'p0','p1','p2','p3','p4'].forEach(id => {
+            let el = document.getElementById(id);
+            el.innerText = '';
+            el.className = id.startsWith('c') ? 'cell carry-box' : 'cell product-box';
+        });
+        document.getElementById('hint-panel').style.visibility = 'hidden';
+
+        // 拆解步驟邏輯
+        currentSteps = [];
+        let carry = 0;
+        const placeNames = ["個位", "十位", "百位", "千位"];
+        
+        for (let i = 0; i < 4; i++) {
+            let digit = parseInt(strNum1[3 - i]);
+            let product = digit * num2 + carry;
+            let currentDigitVal = product % 10;
+            carry = Math.floor(product / 10);
+
+            // 步驟A：輸入乘積數字 (綠色框)
+            currentSteps.push({
+                type: 'product',
+                expectedValue: currentDigitVal,
+                boxId: `p${i}`,
+                promptMsg: `${placeNames[i]}有幾個 ${num2}？`,
+                multiplier: num2 // 用於提示表
+            });
+
+            // 步驟B：輸入進位數字 (黃色框，如果有的話)
+            if (carry > 0) {
+                if (i < 3) {
+                    // 一般進位
+                    currentSteps.push({
+                        type: 'carry',
+                        expectedValue: carry,
+                        boxId: `c${i+1}`,
+                        promptMsg: `請在上方記錄進位。`,
+                        multiplier: num2
+                    });
+                } else {
+                    // 萬位的最後進位 (直接落到下方綠色框)
+                    currentSteps.push({
+                        type: 'product',
+                        expectedValue: carry,
+                        boxId: `p4`,
+                        promptMsg: `請寫下最後的進位。`,
+                        multiplier: num2
+                    });
+                }
+            }
+        }
+
+        // 初始化狀態
+        currentStepIdx = 0;
+        isIndependent = true;
+        mistakeCount = 0;
+        stats.totalQuestions++;
+        
+        loadStep();
+    }
+
+    // 2. 載入當前步驟
+    function loadStep() {
+        if (currentStepIdx >= currentSteps.length) {
+            finishProblem();
+            return;
+        }
+
+        const step = currentSteps[currentStepIdx];
+        
+        // 更新提示文字
+        const promptBar = document.getElementById('prompt-bar');
+        promptBar.innerText = `💡 ${step.promptMsg}`;
+        
+        // 語音播報
+        speak(step.promptMsg);
+
+        // 標記目前作用中的輸入框
+        const activeBox = document.getElementById(step.boxId);
+        activeBox.classList.add('active-box');
+        activeBox.classList.remove('error-box');
+    }
+
+    // 3. 處理鍵盤輸入
+    function handleInput(num) {
+        if (currentSteps.length === 0 || currentStepIdx >= currentSteps.length) return; // 尚未開始
+
+        const step = currentSteps[currentStepIdx];
+        const activeBox = document.getElementById(step.boxId);
+        
+        stats.totalClicks++;
+
+        if (num === step.expectedValue) {
+            // ==== 答對 ====
+            stats.correctClicks++;
+            activeBox.innerText = num;
+            activeBox.classList.remove('active-box', 'error-box');
+            activeBox.style.visibility = 'visible'; // 保持顯示
+            
+            // 隱藏提示面板
+            document.getElementById('hint-panel').style.visibility = 'hidden';
+            
+            playSound('correct');
+            mistakeCount = 0; // 重置錯誤計數
+            currentStepIdx++;
+            updateStats();
+            
+            // 短暫延遲後進入下一步，讓學生看清楚
+            setTimeout(loadStep, 300); 
+
+        } else {
+            // ==== 答錯 ====
+            isIndependent = false;
+            mistakeCount++;
+            
+            activeBox.classList.add('error-box');
+            setTimeout(() => activeBox.classList.remove('error-box'), 400); // 移除動畫class以便下次觸發
+
+            // 防亂猜與提示機制
+            if (step.type === 'product' && mistakeCount === 1) {
+                showHintPanel(step.multiplier);
+                playSound('wrong');
+            } else if (mistakeCount === 3) {
+                playSound('warning'); // 溫和警報
+            } else if (mistakeCount >= 5) {
+                playSound('alert'); // 老師介入警報
+            } else {
+                playSound('wrong');
+            }
+            
+            updateStats();
+        }
+    }
+
+    // 4. 完成題目
+    function finishProblem() {
+        score += 10;
+        document.getElementById('score-display').innerText = score;
+        
+        let promptBar = document.getElementById('prompt-bar');
+        
+        if (isIndependent) {
+            stats.independentQuestions++;
+            promptBar.innerText = "🌟 太棒了！你自己獨立完成了一題！";
+            speak("太棒了！你自己獨立完成了一題！");
+            playSound('perfect');
+            
+            // 視覺特效
+            let overlay = document.getElementById('celebrate-overlay');
+            overlay.style.animation = "flashSuccess 1.5s ease-out";
+            setTimeout(() => overlay.style.animation = "", 1500);
+        } else {
+            promptBar.innerText = "✅ 很好，完成這題了！繼續挑戰！";
+            speak("很好，完成這題了！繼續挑戰！");
+            playSound('correct');
+        }
+
+        updateStats();
+
+        // 2.5秒後自動產生下一題
+        setTimeout(generateProblem, 2500);
+    }
+
+    // 5. 顯示乘法提示面板
+    function showHintPanel(multiplier) {
+        const hintPanel = document.getElementById('hint-panel');
+        const hintContent = document.getElementById('hint-content');
+        
+        let html = '';
+        for (let i = 0; i <= 9; i++) {
+            // 為了美觀，稍微加粗乘數
+            html += `<div style="margin: 3px 0;">• <b>${multiplier}</b> X ${i} = ${multiplier * i}</div>`;
+        }
+        hintContent.innerHTML = html;
+        hintPanel.style.visibility = 'visible';
+    }
+
+    // 6. 更新後台統計數據
+    function updateStats() {
+        let clickRate = stats.totalClicks === 0 ? 0 : Math.round((stats.correctClicks / stats.totalClicks) * 100);
+        let qRate = stats.totalQuestions === 0 ? 0 : Math.round((stats.independentQuestions / stats.totalQuestions) * 100);
+        
+        document.getElementById('stat-click').innerText = clickRate + '%';
+        document.getElementById('stat-question').innerText = qRate + '%';
+    }
+
+    /* ================= 語音與音效系統 ================= */
+
+    // 語音合成 (TTS)
+    function speak(text) {
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel(); // 中斷前一個語音
+            let msg = new SpeechSynthesisUtterance();
+            msg.text = text;
+            msg.lang = 'zh-TW';
+            msg.rate = 0.9; // 稍微放慢速度適合特教生
+            msg.volume = document.getElementById('vol-slider').value;
+            window.speechSynthesis.speak(msg);
+        }
+    }
+
+    // Web Audio 音效產生器 (不需要外部音檔)
+    function playSound(type) {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const vol = document.getElementById('vol-slider').value;
+        if (vol == 0) return;
+
+        const osc = audioCtx.createOscillator();
+        const gainNode = audioCtx.createGain();
+        
+        osc.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+        
+        const now = audioCtx.currentTime;
+
+        if (type === 'correct') {
+            // 清脆短音 (叮)
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(800, now);
+            osc.frequency.exponentialRampToValueAtTime(1200, now + 0.1);
+            gainNode.gain.setValueAtTime(vol * 0.5, now);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+            osc.start(now);
+            osc.stop(now + 0.1);
+        } 
+        else if (type === 'wrong') {
+            // 低沉短音 (噗)
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(200, now);
+            osc.frequency.exponentialRampToValueAtTime(150, now + 0.2);
+            gainNode.gain.setValueAtTime(vol * 0.5, now);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+            osc.start(now);
+            osc.stop(now + 0.2);
+        }
+        else if (type === 'warning') {
+            // 溫和警報 (需思考：嘟-嘟)
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(400, now);
+            gainNode.gain.setValueAtTime(vol * 0.4, now);
+            gainNode.gain.linearRampToValueAtTime(0, now + 0.2);
+            osc.start(now);
+            osc.stop(now + 0.2);
+            
+            setTimeout(() => {
+                const osc2 = audioCtx.createOscillator();
+                const gain2 = audioCtx.createGain();
+                osc2.connect(gain2); gain2.connect(audioCtx.destination);
+                osc2.type = 'sine';
+                osc2.frequency.setValueAtTime(400, audioCtx.currentTime);
+                gain2.gain.setValueAtTime(vol * 0.4, audioCtx.currentTime);
+                gain2.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.2);
+                osc2.start(); osc2.stop(audioCtx.currentTime + 0.2);
+            }, 250);
+        }
+        else if (type === 'alert') {
+            // 老師介入警報 (稍長且急促的雙音)
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(600, now);
+            osc.frequency.setValueAtTime(800, now + 0.2);
+            osc.frequency.setValueAtTime(600, now + 0.4);
+            gainNode.gain.setValueAtTime(vol * 0.2, now);
+            gainNode.gain.linearRampToValueAtTime(0, now + 0.6);
+            osc.start(now);
+            osc.stop(now + 0.6);
+        }
+        else if (type === 'perfect') {
+            // 完美過關琶音 (登-登-登-登~)
+            osc.type = 'sine';
+            const freqs = [440, 554.37, 659.25, 880]; // A大調和弦
+            gainNode.gain.setValueAtTime(vol * 0.3, now);
+            
+            freqs.forEach((f, i) => {
+                osc.frequency.setValueAtTime(f, now + i * 0.15);
+            });
+            gainNode.gain.linearRampToValueAtTime(0, now + 0.8);
+            osc.start(now);
+            osc.stop(now + 0.8);
+        }
+    }
+
+    // 大按鈕點擊事件：解鎖音效/語音並開始
+    document.getElementById('start-btn').addEventListener('click', function() {
+        // 隱藏開始遮罩
+        document.getElementById('start-screen').style.display = 'none';
+        
+        // 喚醒 AudioContext
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        
+        // 喚醒 Speech API
+        let initSp = new SpeechSynthesisUtterance('');
+        window.speechSynthesis.speak(initSp);
+        
+        // 產生第一題
+        generateProblem();
+    });
+
+    // 綁定實體鍵盤 (輔助功能)
+    document.addEventListener('keydown', (e) => {
+        if (e.key >= '0' && e.key <= '9') {
+            handleInput(parseInt(e.key));
+        }
+    });
+
+</script>
+</body>
+</html>
